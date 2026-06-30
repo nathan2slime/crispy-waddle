@@ -1,0 +1,12 @@
+{
+  "name": "migration",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build -p migration",
+    "check-types": "cargo check -p migration --all-targets",
+    "lint": "cargo clippy -p migration --all-targets -- -D warnings",
+    "migrate": "cargo run -p migration --bin migrations -- up",
+    "test": "cargo test -p migration"
+  }
+}

@@ -1,0 +1,7 @@
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/target
+infra/.env
+infra/.env.local

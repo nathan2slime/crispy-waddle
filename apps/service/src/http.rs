@@ -1,0 +1,290 @@
+use std::fmt;
+
+use actix_web::{HttpRequest, HttpResponse, ResponseError, body::BoxBody, http::StatusCode, web};
+use serde::{Deserialize, Serialize};
+use utoipa::{OpenApi, ToSchema};
+
+use crate::auth::{
+    dto::{
+        AuthResponse, CurrentUserResponse, LoginRequest, MessageResponse, RegisterRequest,
+        UserProfile,
+    },
+    routes as auth_routes,
+};
+use crate::i18n::{localize_message, request_language};
+use crate::tasks::{
+    dto::{CreateTaskRequest, TaskListResponse, TaskResponse, UpdateTaskRequest},
+    routes as task_routes,
+};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub app_name: String,
+    pub app_env: String,
+    pub service_version: String,
+}
+
+impl AppState {
+    pub fn new(app_name: String, app_env: String, service_version: String) -> Self {
+        Self {
+            app_name,
+            app_env,
+            service_version,
+        }
+    }
+}
+
+pub fn configure(cfg: &mut web::ServiceConfig) {
+    cfg.route("/health", web::get().to(health)).service(
+        web::scope("/api/v1")
+            .configure(auth_routes::configure)
+            .configure(task_routes::configure)
+            .route("/examples", web::get().to(list_examples))
+            .route("/examples", web::post().to(create_example)),
+    );
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "Mikanote API",
+        description = "Anime-inspired notes, calendar, and task management API with authentication, OpenAPI docs, configuration, tests, and Docker support.",
+        version = "0.1.0"
+    ),
+    paths(
+        health,
+        list_examples,
+        create_example,
+        crate::auth::handlers::register,
+        crate::auth::handlers::login,
+        crate::auth::handlers::logout,
+        crate::auth::handlers::me,
+        crate::tasks::handlers::list_tasks,
+        crate::tasks::handlers::create_task,
+        crate::tasks::handlers::update_task,
+        crate::tasks::handlers::delete_task
+    ),
+    components(schemas(
+        HealthResponse,
+        ErrorResponse,
+        ListExamplesResponse,
+        ExampleResource,
+        CreateExampleRequest,
+        RegisterRequest,
+        LoginRequest,
+        AuthResponse,
+        CurrentUserResponse,
+        UserProfile,
+        MessageResponse,
+        CreateTaskRequest,
+        UpdateTaskRequest,
+        TaskListResponse,
+        TaskResponse
+    )),
+    tags(
+        (name = "Infrastructure", description = "Operational endpoints for service status and diagnostics."),
+        (name = "Auth", description = "User registration, login, logout, and profile session endpoints."),
+        (name = "Tasks", description = "Authenticated task planning endpoints."),
+        (name = "Examples", description = "Template endpoints to copy when adding real resources.")
+    )
+)]
+pub struct ApiDoc;
+
+#[utoipa::path(
+    get,
+    path = "/health",
+    tag = "Infrastructure",
+    operation_id = "getHealth",
+    summary = "Check API health",
+    responses((status = 200, description = "The API is running.", body = HealthResponse))
+)]
+pub async fn health(state: web::Data<AppState>) -> HttpResponse {
+    HttpResponse::Ok().json(HealthResponse {
+        status: "ok".to_owned(),
+        app_name: state.app_name.clone(),
+        environment: state.app_env.clone(),
+        version: state.service_version.clone(),
+    })
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/examples",
+    tag = "Examples",
+    operation_id = "listExamples",
+    summary = "List example resources",
+    responses((status = 200, description = "Example resources returned.", body = ListExamplesResponse))
+)]
+pub async fn list_examples() -> HttpResponse {
+    HttpResponse::Ok().json(ListExamplesResponse {
+        items: vec![ExampleResource {
+            id: 1,
+            name: "example".to_owned(),
+            description: "Replace this endpoint with your first real resource.".to_owned(),
+        }],
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/examples",
+    tag = "Examples",
+    operation_id = "createExample",
+    summary = "Create an example resource",
+    request_body = CreateExampleRequest,
+    responses(
+        (status = 201, description = "Example resource created.", body = ExampleResource),
+        (status = 400, description = "Invalid request body.", body = ErrorResponse)
+    )
+)]
+pub async fn create_example(
+    request: HttpRequest,
+    body: web::Json<CreateExampleRequest>,
+) -> Result<HttpResponse, ApiError> {
+    let language = request_language(&request);
+    let name = body.name.trim();
+
+    if name.is_empty() {
+        return Err(ApiError::bad_request(
+            localize_message("name must not be empty", language),
+            request.path(),
+        ));
+    }
+
+    Ok(HttpResponse::Created().json(ExampleResource {
+        id: 1,
+        name: name.to_owned(),
+        description: body
+            .description
+            .as_deref()
+            .map(str::trim)
+            .filter(|description| !description.is_empty())
+            .unwrap_or("Generated by the boilerplate example endpoint.")
+            .to_owned(),
+    }))
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthResponse {
+    #[schema(example = "ok")]
+    pub status: String,
+    #[schema(example = "mikanote")]
+    pub app_name: String,
+    #[schema(example = "development")]
+    pub environment: String,
+    #[schema(example = "0.1.0")]
+    pub version: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ListExamplesResponse {
+    pub items: Vec<ExampleResource>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ExampleResource {
+    #[schema(example = 1)]
+    pub id: u64,
+    #[schema(example = "example")]
+    pub name: String,
+    #[schema(example = "Replace this endpoint with your first real resource.")]
+    pub description: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateExampleRequest {
+    #[schema(example = "example")]
+    pub name: String,
+    #[schema(example = "Created from a JSON request body.")]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorResponse {
+    #[schema(example = 400)]
+    pub status_code: u16,
+    #[schema(example = "VALIDATION_ERROR")]
+    pub code: String,
+    #[schema(example = "name must not be empty")]
+    pub message: String,
+    #[schema(example = "/api/v1/examples")]
+    pub path: String,
+}
+
+#[derive(Debug)]
+pub struct ApiError {
+    status_code: StatusCode,
+    code: &'static str,
+    message: String,
+    path: String,
+}
+
+impl ApiError {
+    pub fn bad_request(message: impl Into<String>, path: &str) -> Self {
+        Self {
+            status_code: StatusCode::BAD_REQUEST,
+            code: "VALIDATION_ERROR",
+            message: message.into(),
+            path: path.to_owned(),
+        }
+    }
+
+    pub fn unauthorized(message: impl Into<String>, path: &str) -> Self {
+        Self {
+            status_code: StatusCode::UNAUTHORIZED,
+            code: "UNAUTHORIZED",
+            message: message.into(),
+            path: path.to_owned(),
+        }
+    }
+
+    pub fn conflict(message: impl Into<String>, path: &str) -> Self {
+        Self {
+            status_code: StatusCode::CONFLICT,
+            code: "CONFLICT",
+            message: message.into(),
+            path: path.to_owned(),
+        }
+    }
+
+    pub fn not_found(message: impl Into<String>, path: &str) -> Self {
+        Self {
+            status_code: StatusCode::NOT_FOUND,
+            code: "NOT_FOUND",
+            message: message.into(),
+            path: path.to_owned(),
+        }
+    }
+
+    pub fn internal_server_error(message: impl Into<String>, path: &str) -> Self {
+        Self {
+            status_code: StatusCode::INTERNAL_SERVER_ERROR,
+            code: "INTERNAL_SERVER_ERROR",
+            message: message.into(),
+            path: path.to_owned(),
+        }
+    }
+}
+
+impl ResponseError for ApiError {
+    fn status_code(&self) -> StatusCode {
+        self.status_code
+    }
+
+    fn error_response(&self) -> HttpResponse<BoxBody> {
+        HttpResponse::build(self.status_code).json(ErrorResponse {
+            status_code: self.status_code.as_u16(),
+            code: self.code.to_owned(),
+            message: self.message.clone(),
+            path: self.path.clone(),
+        })
+    }
+}
+
+impl fmt::Display for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)
+    }
+}

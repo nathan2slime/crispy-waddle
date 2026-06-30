@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "apps/migration",
+    "apps/service"
+]
+resolver = "2"

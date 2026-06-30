@@ -1,0 +1,12 @@
+{
+  "name": "service",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build -p service",
+    "check-types": "cargo check -p service --all-targets",
+    "dev": "cargo run -p service",
+    "lint": "cargo clippy -p service --all-targets -- -D warnings",
+    "test": "cargo test -p service"
+  }
+}
