@@ -4,9 +4,31 @@ Mikanote é uma aplicação de notas, tarefas e calendário com inspiração ani
 
 A documentação em inglês está disponível em [`README.md`](./README.md).
 
+## Screenshots
+
+![Dashboard de calendário do Mikanote com personagem MMD no fundo](./.github/assets/mikanote-dashboard-mmd-background.png)
+
+![Painel de configurações do Mikanote com preferências de garota, idioma, música e animação](./.github/assets/mikanote-settings-mmd-preferences.png)
+
+![Modal de edição de tarefa sobre o dashboard anime](./.github/assets/mikanote-task-edit-modal.png)
+
+![Dashboard de calendário do Mikanote com outro personagem MMD](./.github/assets/mikanote-dashboard-mmd-alternate.png)
+
+![Dashboard de calendário do Mikanote com outra variante de personagem MMD](./.github/assets/mikanote-dashboard-mmd-variant.png)
+
 ## Escopo do projeto
 
 Os requisitos do produto são mantidos em [`docs/THE_PROJECT.md`](./docs/THE_PROJECT.md). O escopo planejado inclui autenticação, perfil de usuário, navegação no calendário, tarefas com e sem data, edição de tarefas, status, prioridades, lembretes, recorrência, anexos, compartilhamento, atribuição, histórico, preferências, temas e futuras integrações com calendários externos.
+
+## Funcionalidades do produto
+
+- Dashboard de calendário autenticado com navegação semanal, tarefas com data, tarefas someday sem data, criação inline, edição, duplicação, exclusão e alternância de conclusão.
+- Interface inspirada em anime com cores suaves para tarefas, painéis arredondados, painel de configurações inferior, controles de perfil e layouts responsivos para desktop/mobile.
+- Palco de personagens MMD renderizado com Three.js, com suporte a modelos PMX/PMD de garotas como camada não interativa do dashboard.
+- Seleção de garotas a partir de pacotes MMD descobertos em `apps/web/public/mmd/girls`, incluindo múltiplas variantes do mesmo pacote como opções separadas.
+- Preferências de animação e música para o palco MMD, persistidas localmente junto com a garota selecionada.
+- Botão de layout que alterna entre o MMD como fundo da página inteira e um layout dividido com a garota posicionada à direita.
+- Modo de seed demo para documentação local e screenshots, habilitado com `DEMO_SEED_ENABLED=true`.
 
 ## Stack técnica
 
@@ -143,6 +165,8 @@ A API expõe endpoints operacionais, de autenticação e de planejamento de tare
 ## Visão geral do frontend
 
 A aplicação web é organizada por feature em `apps/web/features`. A rota inicial renderiza o dashboard de calendário, enquanto as páginas de autenticação ficam em `apps/web/app/auth`. As requisições de API usam utilitários compartilhados de cliente HTTP e rotas de proxy da API do Next.js.
+
+Os assets MMD são servidos de `apps/web/public/mmd`. A rota `/api/mmd-assets` descobre garotas, animações e músicas para que o painel de configurações exponha modelos de personagem, arquivos de movimento e faixas de áudio disponíveis sem hardcodar cada opção na UI.
 
 Convenções do frontend:
 

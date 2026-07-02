@@ -4,9 +4,31 @@ Mikanote is an anime-inspired notes, tasks, and calendar planning application fo
 
 Portuguese documentation is available in [`README.pt-BR.md`](./README.pt-BR.md).
 
+## Screenshots
+
+![Mikanote calendar dashboard with an MMD character background](./.github/assets/mikanote-dashboard-mmd-background.png)
+
+![Mikanote settings panel with girl, language, music, and animation preferences](./.github/assets/mikanote-settings-mmd-preferences.png)
+
+![Mikanote task editing modal over the anime dashboard](./.github/assets/mikanote-task-edit-modal.png)
+
+![Mikanote calendar dashboard with an alternate MMD character](./.github/assets/mikanote-dashboard-mmd-alternate.png)
+
+![Mikanote calendar dashboard with another MMD character variant](./.github/assets/mikanote-dashboard-mmd-variant.png)
+
 ## Project Scope
 
 The product requirements are maintained in [`docs/THE_PROJECT.md`](./docs/THE_PROJECT.md). The planned scope includes authentication, user profiles, calendar navigation, dated and undated tasks, task editing, statuses, priorities, reminders, recurrence, attachments, sharing, assignment, history, preferences, themes, and future external calendar integrations.
+
+## Product Features
+
+- Authenticated calendar dashboard with week navigation, dated tasks, undated someday tasks, inline creation, editing, duplication, deletion, and completion toggles.
+- Anime-inspired UI with soft task colors, rounded panels, settings bottom sheet, profile controls, and responsive desktop/mobile layouts.
+- MMD character stage rendered with Three.js, supporting PMX/PMD girl models as a non-interactive dashboard layer.
+- Girl selection from discovered MMD model packs under `apps/web/public/mmd/girls`, including multiple variants from the same pack as separate options.
+- Animation and music preferences for the MMD stage, persisted locally with the selected girl.
+- Layout switcher that toggles between the full-page MMD background and a split dashboard layout with the girl positioned on the right.
+- Demo seed mode for local documentation and screenshots, enabled with `DEMO_SEED_ENABLED=true`.
 
 ## Tech Stack
 
@@ -143,6 +165,8 @@ Key areas:
 ## Frontend Overview
 
 The web app is organized by feature under `apps/web/features`. The home route renders the calendar dashboard, while authentication pages live under `apps/web/app/auth`. API requests are routed through shared API client utilities and Next.js API proxy routes.
+
+MMD assets are served from `apps/web/public/mmd`. The `/api/mmd-assets` route discovers girls, animations, and music so the settings panel can expose available character models, motion files, and audio tracks without hardcoding each option in the UI.
 
 Frontend conventions:
 
