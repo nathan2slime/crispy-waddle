@@ -25,6 +25,8 @@ function MorphingInfinity(props: React.ComponentProps<"svg">) {
       {...props}
     >
       <motion.path
+        d={circleA}
+        initial={false}
         animate={{
           d: [circleA, infinity, circleB, infinity, circleA],
         }}

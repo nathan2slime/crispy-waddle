@@ -28,6 +28,7 @@ const DEFAULT_MMD_ASSETS: MMDAssetsResponse = {
 
 export const CalendarDashboard = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [hasLoadedMmdAssets, setHasLoadedMmdAssets] = useState(false);
   const [mmdAssets, setMmdAssets] = useState<MMDAssetsResponse>(DEFAULT_MMD_ASSETS);
   const [mmdStagePreferences, setMmdStagePreferences] = useState(getStoredMMDStagePreferences);
   const {
@@ -75,6 +76,9 @@ export const CalendarDashboard = () => {
   const selectedAnimation = mmdAssets.animations.find(
     (animation) => animation.url === mmdStagePreferences.selectedAnimationUrl,
   );
+  const selectedGirl = mmdAssets.girls.find(
+    (girl) => girl.modelUrl === mmdStagePreferences.selectedGirlUrl,
+  );
 
   useEffect(() => {
     setStoredMMDStagePreferences(mmdStagePreferences);
@@ -97,6 +101,7 @@ export const CalendarDashboard = () => {
       }
 
       setMmdAssets(assets);
+      setHasLoadedMmdAssets(true);
       setMmdStagePreferences((current) => ({
         selectedAnimationUrl:
           current.selectedAnimationUrl &&
@@ -135,14 +140,18 @@ export const CalendarDashboard = () => {
 
   return (
     <main className="relative isolate min-h-svh bg-background px-4 py-6 text-foreground sm:px-6 lg:px-8">
-      <MMDPageBackground
-        audioUrl={mmdStagePreferences.selectedMusicUrl ?? undefined}
-        modelUrl={mmdStagePreferences.selectedGirlUrl}
-        vpdUrl={selectedAnimation?.vpdUrl ?? undefined}
-        vmdUrls={
-          mmdStagePreferences.selectedAnimationUrl ? [mmdStagePreferences.selectedAnimationUrl] : []
-        }
-      />
+      {hasLoadedMmdAssets && selectedGirl ? (
+        <MMDPageBackground
+          audioUrl={mmdStagePreferences.selectedMusicUrl ?? undefined}
+          modelUrl={selectedGirl.modelUrl}
+          vpdUrl={selectedAnimation?.vpdUrl ?? undefined}
+          vmdUrls={
+            mmdStagePreferences.selectedAnimationUrl
+              ? [mmdStagePreferences.selectedAnimationUrl]
+              : []
+          }
+        />
+      ) : null}
       <div className="relative z-10 grid gap-6">
         <WeekCalendar
           beginInlineCreate={beginInlineCreate}

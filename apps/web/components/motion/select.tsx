@@ -320,14 +320,14 @@ export function SelectContent({ className, children }: SelectContentProps) {
       }
       style={{
         transformOrigin: isTop ? "bottom" : "top",
-        overflow: "hidden",
+        maxHeight: open ? "min(18rem, calc(100vh - 12rem))" : 0,
+        overflowX: "hidden",
+        overflowY: open ? "auto" : "hidden",
         pointerEvents: open ? "auto" : "none",
       }}
-      // flush against the trigger, then separates into its own rounded pill;
-      // sits above or below depending on available space
+      // Keep the list in normal flow so scroll containers like BottomSheet don't clip it.
       className={cn(
-        "absolute left-0 right-0 z-20 rounded-xl border border-border bg-background shadow-lg",
-        isTop ? "bottom-full" : "top-full",
+        "relative z-20 rounded-xl border border-border bg-background shadow-lg",
         className,
       )}
     >

@@ -67,9 +67,23 @@ const buildResponseHeaders = (response: Response) => {
 
   headers.delete("content-encoding");
   headers.delete("content-length");
+  headers.delete("set-cookie");
   headers.delete("transfer-encoding");
 
   return headers;
+};
+
+const getSetCookieHeaders = (headers: Headers) => {
+  const headersWithSetCookie = headers as Headers & { getSetCookie?: () => string[] };
+  const setCookieHeaders = headersWithSetCookie.getSetCookie?.();
+
+  if (setCookieHeaders?.length) {
+    return setCookieHeaders;
+  }
+
+  const setCookieHeader = headers.get("set-cookie");
+
+  return setCookieHeader ? [setCookieHeader] : [];
 };
 
 /**
@@ -96,11 +110,16 @@ const forwardToRustApi = async (request: NextRequest, context: ProxyRouteContext
   }
 
   const response = await fetch(targetUrl, init);
+  const responseHeaders = buildResponseHeaders(response);
+
+  for (const setCookieHeader of getSetCookieHeaders(response.headers)) {
+    responseHeaders.append("set-cookie", setCookieHeader);
+  }
 
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
-    headers: buildResponseHeaders(response),
+    headers: responseHeaders,
   });
 };
 

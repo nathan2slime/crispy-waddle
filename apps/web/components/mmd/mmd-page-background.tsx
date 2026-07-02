@@ -15,6 +15,33 @@ type MMDPageBackgroundProps = {
   vmdUrls?: string[];
 };
 
+type MMDIkLink = {
+  index: number;
+};
+
+type MMDIk = {
+  effector: number;
+  links: MMDIkLink[];
+  target: number;
+};
+
+type MMDGrant = {
+  affectRotation?: boolean;
+  index: number;
+  parentIndex: number;
+};
+
+type MMDMeshMetadata = {
+  grants?: MMDGrant[];
+  iks?: MMDIk[];
+};
+
+type MMDGeometry = THREE.BufferGeometry & {
+  userData: THREE.BufferGeometry["userData"] & {
+    MMD?: MMDMeshMetadata;
+  };
+};
+
 const disposeMaterial = (material: THREE.Material | THREE.Material[]) => {
   if (Array.isArray(material)) {
     material.forEach((item) => {
@@ -24,6 +51,56 @@ const disposeMaterial = (material: THREE.Material | THREE.Material[]) => {
   }
 
   material.dispose();
+};
+
+const disposeObject = (object: THREE.Object3D) => {
+  const objectMesh = object as THREE.Mesh;
+
+  objectMesh.geometry?.dispose();
+
+  if (objectMesh.material) {
+    disposeMaterial(objectMesh.material);
+  }
+};
+
+const isValidIk = (bones: THREE.Bone[], ik: MMDIk) => {
+  if (!bones[ik.target] || !bones[ik.effector]) {
+    return false;
+  }
+
+  let childBone = bones[ik.effector];
+
+  for (const link of ik.links) {
+    const parentBone = bones[link.index];
+
+    if (!childBone || !parentBone || childBone.parent !== parentBone) {
+      return false;
+    }
+
+    childBone = parentBone;
+  }
+
+  return true;
+};
+
+const sanitizeMMDMetadata = (loadedMesh: THREE.SkinnedMesh) => {
+  const metadata = (loadedMesh.geometry as MMDGeometry).userData.MMD;
+
+  if (!metadata) {
+    return;
+  }
+
+  const bones = loadedMesh.skeleton.bones;
+
+  if (metadata.iks) {
+    metadata.iks = metadata.iks.filter((ik) => isValidIk(bones, ik));
+  }
+
+  if (metadata.grants) {
+    metadata.grants = metadata.grants.filter((grant) => {
+      return Boolean(bones[grant.index] && bones[grant.parentIndex]);
+    });
+  }
 };
 
 /** Renders a non-interactive MMD model layer above the page background. */
@@ -49,6 +126,7 @@ export const MMDPageBackground = ({
     let assetsReady = false;
     let audio: HTMLAudioElement | null = null;
     let disposed = false;
+    let isAnimationHelperActive = false;
     let mesh: THREE.SkinnedMesh | null = null;
 
     const playAudio = () => {
@@ -113,9 +191,34 @@ export const MMDPageBackground = ({
 
       loader.loadVPD(vpdUrl, false, (vpd) => {
         if (!disposed) {
-          helper.pose(loadedMesh, vpd, { resetPose: false });
+          try {
+            helper.pose(loadedMesh, vpd, { resetPose: false });
+          } catch {
+            // Some third-party MMD models have incomplete grant/bone data.
+          }
         }
       });
+    };
+
+    const disableAnimationHelper = () => {
+      isAnimationHelperActive = false;
+
+      if (!mesh) {
+        return;
+      }
+
+      try {
+        helper.remove(mesh);
+      } catch {
+        // Keep rendering the mesh even if the helper cannot detach cleanly.
+      }
+    };
+
+    const addMesh = (loadedMesh: THREE.SkinnedMesh) => {
+      sanitizeMMDMetadata(loadedMesh);
+      loadedMesh.visible = assetsReady;
+      mesh = loadedMesh;
+      scene.add(loadedMesh);
     };
 
     const resize = () => {
@@ -138,7 +241,16 @@ export const MMDPageBackground = ({
       }
 
       animationId = window.requestAnimationFrame(animate);
-      helper.update(clock.getDelta());
+      const delta = clock.getDelta();
+
+      if (isAnimationHelperActive) {
+        try {
+          helper.update(delta);
+        } catch {
+          disableAnimationHelper();
+        }
+      }
+
       effect.render(scene, camera);
     };
 
@@ -148,12 +260,14 @@ export const MMDPageBackground = ({
           return;
         }
 
-        const loadedMesh = mmd.mesh;
-        loadedMesh.visible = assetsReady;
-        mesh = loadedMesh;
-        scene.add(loadedMesh);
-        helper.add(loadedMesh, { animation: mmd.animation, physics: false });
-        applyPose(loadedMesh);
+        addMesh(mmd.mesh);
+        try {
+          helper.add(mmd.mesh, { animation: mmd.animation, physics: false });
+          isAnimationHelperActive = true;
+        } catch {
+          isAnimationHelperActive = false;
+        }
+        applyPose(mmd.mesh);
       });
     } else {
       loader.load(modelUrl, (loadedMesh) => {
@@ -161,9 +275,7 @@ export const MMDPageBackground = ({
           return;
         }
 
-        loadedMesh.visible = assetsReady;
-        mesh = loadedMesh;
-        scene.add(loadedMesh);
+        addMesh(loadedMesh);
         applyPose(loadedMesh);
       });
     }
@@ -184,19 +296,15 @@ export const MMDPageBackground = ({
       }
 
       if (mesh) {
-        helper.remove(mesh);
+        if (isAnimationHelperActive) {
+          disableAnimationHelper();
+        }
+
         scene.remove(mesh);
+        mesh.traverse(disposeObject);
       }
 
-      scene.traverse((object) => {
-        const objectMesh = object as THREE.Mesh;
-
-        objectMesh.geometry?.dispose();
-
-        if (objectMesh.material) {
-          disposeMaterial(objectMesh.material);
-        }
-      });
+      scene.traverse(disposeObject);
 
       renderer.dispose();
 
