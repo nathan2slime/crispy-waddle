@@ -138,9 +138,7 @@ export const TaskEditModal = ({
   };
 
   const deleteTask = () => {
-    if (window.confirm(t("deleteTaskConfirmation"))) {
-      onDelete(task);
-    }
+    onDelete(task);
   };
 
   return (
